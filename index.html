@@ -1,0 +1,453 @@
+<!-- ... existing code ... -->
+    <style>
+      :root {
+        --bg-ivory: #f6f3ec;
+        --surface-warm: #fbf9f4;
+        --surface-sand: #ebe4d6;
+        --ink-main: #2e3538;
+        --ink-muted: #626d72;
+        --sage: #97a99f;
+        --sage-deep: #5d756a;
+        --rose: #c79b9a;
+        --rose-deep: #8c5c5b;
+        --slate: #889fae;
+        --slate-deep: #4e6678;
+        --sand-border: #d4c4ae;
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        background-color: var(--bg-ivory);
+        color: var(--ink-main);
+        position: relative;
+        overflow-x: hidden;
+      }
+
+      /* Subtle Morandi grain overlay */
+      .grain-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 40;
+        opacity: 0.045;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      }
+
+      .card-morandi {
+        background-color: var(--surface-warm);
+        border: 1.5px solid var(--sand-border);
+        border-radius: 18px;
+        box-shadow: 0 8px 24px rgba(46, 53, 56, 0.06);
+      }
+
+      /* Landlocked mountain & river valley map surface */
+      .valley-map-bg {
+        background:
+          radial-gradient(circle at 16% 22%, rgba(151, 169, 159, 0.24), transparent 46%),
+          radial-gradient(circle at 84% 78%, rgba(136, 159, 174, 0.22), transparent 48%),
+          linear-gradient(155deg, #e7ede5 0%, #efe9dc 52%, #e3eceb 100%);
+        border: 1.5px solid var(--sand-border);
+        border-radius: 18px;
+        position: relative;
+      }
+
+      /* Subtle river current pulse */
+      .river-pulse {
+        position: absolute;
+        border-radius: 999px;
+        border: 1px solid rgba(78, 102, 120, 0.16);
+        pointer-events: none;
+        animation: ripplePulse 4.5s ease-out infinite;
+      }
+
+      @keyframes ripplePulse {
+        0% { transform: scale(0.75); opacity: 0.55; }
+        100% { transform: scale(1.45); opacity: 0; }
+      }
+
+      .terrain-tile {
+        position: relative;
+        border-radius: 16px;
+        transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        cursor: pointer;
+        border: 2px solid rgba(255, 255, 255, 0.85);
+        box-shadow: 0 5px 12px rgba(46, 53, 56, 0.11);
+        overflow: hidden;
+      }
+
+      .terrain-tile:hover:not(:disabled) {
+        transform: translateY(-2px);
+      }
+
+      .terrain-tile.selected-target {
+        transform: translateY(-3px) scale(1.02);
+        box-shadow: 0 0 0 3px #2e3538, 0 10px 18px rgba(46, 53, 56, 0.22);
+      }
+
+      .terrain-tile.owner-neutral {
+        background: linear-gradient(145deg, #f3eee3 0%, #e2d8c5 100%);
+      }
+
+      .terrain-tile.owner-red {
+        background: linear-gradient(145deg, #e1b2af 0%, #c79b9a 100%);
+        border-color: #f6e4e2;
+      }
+
+      .terrain-tile.owner-blue {
+        background: linear-gradient(145deg, #adc1cf 0%, #889fae 100%);
+        border-color: #e4eef4;
+      }
+
+      .terrain-tile.blocked-route::after {
+        content: "🔒";
+        position: absolute;
+        top: 6px;
+        right: 22px;
+        background: rgba(46, 53, 56, 0.85);
+        color: #fbf9f4;
+        font-size: 11px;
+        line-height: 1;
+        padding: 2px 4px;
+        border-radius: 6px;
+      }
+
+      .choice-btn {
+        background-color: var(--surface-warm);
+        border: 1.5px solid var(--sand-border);
+        border-radius: 12px;
+        transition: all 0.14s ease;
+      }
+
+      .choice-btn:hover:not(:disabled) {
+        background-color: #f2ece0;
+        border-color: var(--sage-deep);
+        transform: translateY(-1px);
+      }
+
+      .choice-btn.flash-correct {
+        background-color: #d6e6dd !important;
+        border-color: var(--sage-deep) !important;
+        color: #1f362b !important;
+      }
+
+      .choice-btn.flash-wrong {
+        background-color: #edd5d3 !important;
+        border-color: var(--rose-deep) !important;
+        color: #5c2b29 !important;
+      }
+
+      .toast-banner {
+        animation: fadeSlide 0.25s ease-out;
+      }
+
+      @keyframes fadeSlide {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    </style>
+  </head>
+<!-- ... existing code ... -->
+        <select id="durationSelect"
+                aria-label="Match Duration"
+                class="px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer"
+                style="background-color: var(--bg-ivory); border-color: var(--sand-border); color: var(--ink-main);">
+          <option value="120" selected>120s</option>
+          <option value="180">180s</option>
+        </select>
+
+        <select id="modeSelect"
+                aria-label="Game Mode"
+                class="px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer"
+                style="background-color: var(--bg-ivory); border-color: var(--sand-border); color: var(--ink-main);">
+          <option value="turns" selected>🔁 Turns</option>
+          <option value="race">⚡ Race</option>
+        </select>
+
+        <button id="muteBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition hover:opacity-90"
+                style="background-color: var(--bg-ivory); border-color: var(--sand-border); color: var(--ink-main);">
+          🔊 Audio
+        </button>
+
+        <button id="resetMatchBtn"
+                type="button"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white cursor-pointer transition hover:opacity-95"
+                style="background-color: var(--sage-deep);">
+          🔄 Reset
+        </button>
+      </div>
+    </header>
+<!-- ... existing code ... -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 font-extrabold text-sm sm:text-base">
+          <span>🏞️ Highland &amp; River Valley Map</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-bold flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1" style="background:#fbf9f4;border-color:var(--sand-border);" id="legendRange"></span>
+          <span class="px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1" style="background:#fbf9f4;border-color:var(--sand-border);" id="legendPass"></span>
+          <span class="px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1" style="background:#fbf9f4;border-color:var(--sand-border);" id="legendBridge"></span>
+          <span class="px-2.5 py-0.5 rounded-md border inline-flex items-center gap-1" style="background:#fbf9f4;border-color:var(--sand-border);" id="legendRiver"></span>
+        </div>
+      </div>
+
+      <div id="valleyMapSurface" class="valley-map-bg p-3 sm:p-4">
+        <div class="river-pulse" style="width:95px;height:95px;top:16%;left:14%;animation-delay:0s;"></div>
+        <div class="river-pulse" style="width:115px;height:115px;bottom:14%;right:16%;animation-delay:1.9s;"></div>
+
+        <!-- Connection Overlay SVG -->
+        <svg id="bridgeSvg"
+             class="absolute inset-0 w-full h-full pointer-events-none z-10"
+             viewBox="0 0 100 100"
+             preserveAspectRatio="none"></svg>
+
+        <!-- 5x4 Terrain Grid -->
+        <div id="terrainGrid" class="relative z-20 grid grid-cols-5 gap-2 sm:gap-2.5"></div>
+      </div>
+<!-- ... existing code ... -->
+    // =========================================================================
+    // 2. LANDLOCKED MOUNTAIN RANGE, PASS, BRIDGE & RIVER GRID (4x5 = 20 tiles)
+    // =========================================================================
+    const ROWS = 4;
+    const COLS = 5;
+
+    const TERRAIN_SVGS = {
+      range: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M2 19L9.5 7L15 16.5L18.5 11L22 19H2Z" fill="#7c8f85" stroke="#46574e" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M7.5 10.5L9.5 7L11.5 10.5L10.2 11.4L9.5 10.2L8.8 11.4L7.5 10.5Z" fill="#fbf9f4"/>
+      </svg>`,
+      pass: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M2 19L8 6L12 13L16 6L22 19H2Z" fill="#8b7d6b" stroke="#574d41" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M10.5 19C10.5 16.5 13.5 16.5 13.5 19" stroke="#fbf9f4" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`,
+      bridge: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M2 18C6 16.5 18 16.5 22 18" stroke="#6c8fa3" stroke-width="2" stroke-linecap="round"/>
+        <path d="M3 14C8.5 9.5 15.5 9.5 21 14" stroke="#8b5e3c" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M6 12V16.5M12 10.5V16.5M18 12V16.5" stroke="#8b5e3c" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>`,
+      river: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="5" width="20" height="14" rx="4" fill="#d9e7ec"/>
+        <path d="M4 10C7 7.5 10 12.5 13 10C16 7.5 18.5 11.5 20 10" stroke="#4e6678" stroke-width="2" stroke-linecap="round"/>
+        <path d="M4 15C7 12.5 10 17.5 13 15C16 12.5 18.5 16.5 20 15" stroke="#7f96a8" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`
+    };
+
+    const CHOKEPOINT_NODES = {
+      "0,2": { kind: "pass",   label: "High Pass",   pts: 15 },
+      "1,1": { kind: "bridge", label: "West Bridge", pts: 15 },
+      "1,3": { kind: "pass",   label: "East Pass",   pts: 15 },
+      "2,1": { kind: "pass",   label: "South Pass",  pts: 15 },
+      "2,3": { kind: "bridge", label: "South Span",  pts: 15 },
+      "3,2": { kind: "bridge", label: "Ford Bridge", pts: 15 }
+    };
+
+    const TERRAIN_POOL = [
+      { kind: "range", name: "Pine Ridge",   pts: 10 },
+      { kind: "river", name: "Clear Bend",   pts: 10 },
+      { kind: "range", name: "Stone Peak",   pts: 10 },
+      { kind: "river", name: "Brook Valley", pts: 10 },
+      { kind: "range", name: "High Bluff",   pts: 10 },
+      { kind: "river", name: "Deep Ford",    pts: 10 },
+      { kind: "range", name: "West Slope",   pts: 10 },
+      { kind: "river", name: "Reed Bank",    pts: 10 },
+      { kind: "range", name: "East Crest",   pts: 10 },
+      { kind: "river", name: "Mill Stream",  pts: 10 },
+      { kind: "range", name: "Cliff Edge",   pts: 10 },
+      { kind: "river", name: "Calm Pool",    pts: 10 },
+      { kind: "range", name: "Summit Trail", pts: 10 },
+      { kind: "river", name: "River Bend",   pts: 10 }
+    ];
+// ... existing code ...
+          tiles.push({
+            key,
+            r,
+            c,
+            owner,
+            kind: special ? special.kind : base.kind,
+            svg: TERRAIN_SVGS[special ? special.kind : base.kind],
+            name: special ? special.label : base.name,
+            basePts: special ? special.pts : base.pts
+          });
+        }
+      }
+      return tiles;
+    }
+
+    function drawQuestionForTeam(team) {
+      const other = team === "red" ? "blue" : "red";
+      const otherActiveId = state.teams[other].currentQ ? state.teams[other].currentQ.id : null;
+
+      if (!Array.isArray(state.teams[team].queue) || state.teams[team].queue.length === 0) {
+        state.teams[team].queue = shuffleArray(QUESTION_BANK.filter(q => q.id !== otherActiveId));
+      }
+
+      if (state.teams[team].queue.length > 1 && state.teams[team].queue[0].id === otherActiveId) {
+        const blocked = state.teams[team].queue.shift();
+        state.teams[team].queue.push(blocked);
+      }
+
+      const nextQ = state.teams[team].queue.shift() || QUESTION_BANK[0];
+      state.teams[team].currentQ = {
+        ...nextQ,
+        shuffledOpts: shuffleArray(nextQ.opts)
+      };
+      state.teams[team].locked = false;
+    }
+// ... existing code ...
+        btn.innerHTML = `
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="inline-flex items-center justify-center">${tile.svg}</span>
+            <span>${ownerBadge}</span>
+          </div>
+          <div>
+            <div class="text-[11px] sm:text-xs font-extrabold leading-tight truncate">${tile.name}</div>
+            <div class="text-[10px] font-semibold opacity-80">+${tile.basePts}</div>
+          </div>
+        `;
+
+        btn.addEventListener("click", () => {
+          if (state.gameOver) return;
+          state.selectedTileKey = tile.key;
+          renderGrid();
+          setEventBanner(`🎯 ${tile.name} (+${tile.basePts})`);
+        });
+
+        grid.appendChild(btn);
+      });
+
+      renderLinks();
+      updateScoreboard();
+    }
+
+    function updateScoreboard() {
+      const redTiles = state.tiles.filter(t => t.owner === "red").length;
+      const blueTiles = state.tiles.filter(t => t.owner === "blue").length;
+      const redLinks = countLinks("red");
+      const blueLinks = countLinks("blue");
+
+      document.getElementById("tilesRed").textContent = redTiles;
+      document.getElementById("tilesBlue").textContent = blueTiles;
+      document.getElementById("linksRed").textContent = redLinks;
+      document.getElementById("linksBlue").textContent = blueLinks;
+      document.getElementById("scoreRed").textContent = state.teams.red.score;
+      document.getElementById("scoreBlue").textContent = state.teams.blue.score;
+
+      const isTurnMode = state.mode === "turns";
+      document.getElementById("turnBadgeRed").classList.toggle("hidden", !isTurnMode || state.activeTurn !== "red");
+      document.getElementById("turnBadgeBlue").classList.toggle("hidden", !isTurnMode || state.activeTurn !== "blue");
+
+      // Both teams can always answer their own question in either mode, while turn mode highlights the active turn team
+      const redDisabled = state.gameOver || state.teams.red.locked;
+      const blueDisabled = state.gameOver || state.teams.blue.locked;
+
+      document.getElementById("panelRed").style.opacity = isTurnMode && state.activeTurn !== "red" ? "0.82" : "1";
+      document.getElementById("panelBlue").style.opacity = isTurnMode && state.activeTurn !== "blue" ? "0.82" : "1";
+
+      document.querySelectorAll("#choicesRed .choice-btn").forEach(b => (b.disabled = redDisabled));
+      document.querySelectorAll("#choicesBlue .choice-btn").forEach(b => (b.disabled = blueDisabled));
+
+      const redLocks = hasChokepointLock("blue");
+      const blueLocks = hasChokepointLock("red");
+      const statusEl = document.getElementById("chokepointStatus");
+
+      if (redLocks && blueLocks) {
+        statusEl.textContent = "🔒 Dual Lock";
+      } else if (redLocks) {
+        statusEl.textContent = "🔴 🔒 Lock";
+      } else if (blueLocks) {
+        statusEl.textContent = "🔵 🔒 Lock";
+      } else {
+        statusEl.textContent = "🔓 Open";
+      }
+    }
+// ... existing code ...
+      const tState = state.teams[team];
+      tState.locked = true;
+      tState.attempts += 1;
+
+      const isCorrect = chosenOpt === tState.currentQ.ans;
+      const teamLabel = team === "red" ? "🔴 Red Ridge" : "🔵 Blue River";
+
+      if (isCorrect) {
+        tState.correct += 1;
+        btnEl.classList.add("flash-correct");
+
+        const prevLinks = countLinks(team);
+        const target = pickBestTargetTile(team);
+
+        if (hasChokepointLock(team) && isChokepoint(target.kind) && target.owner !== team) {
+          AudioEngine.wrong();
+          setEventBanner(`🔒 ${teamLabel} → ${target.name}`);
+        } else {
+          target.owner = team;
+          state.selectedTileKey = null;
+          recalculateScores();
+          const newLinks = countLinks(team);
+
+          if (newLinks > prevLinks) {
+            AudioEngine.linkBonus();
+            setEventBanner(`🌉 ${teamLabel} + ${target.name} (+8)`);
+          } else {
+            AudioEngine.capture();
+            setEventBanner(`✅ ${teamLabel} + ${target.name} (+${target.basePts})`);
+          }
+        }
+      } else {
+        btnEl.classList.add("flash-wrong");
+        AudioEngine.wrong();
+        setEventBanner(`✖ ${teamLabel}`);
+      }
+
+      if (state.mode === "turns") {
+        state.activeTurn = team === "red" ? "blue" : "red";
+      }
+
+      renderGrid();
+
+      setTimeout(() => {
+        if (state.gameOver) return;
+        drawQuestionForTeam(team);
+        renderTeamQuestion(team);
+      }, 420);
+    }
+// ... existing code ...
+    function initGameUI() {
+      document.getElementById("legendRange").innerHTML = `${TERRAIN_SVGS.range}<span>Range</span>`;
+      document.getElementById("legendPass").innerHTML = `${TERRAIN_SVGS.pass}<span>Pass +15</span>`;
+      document.getElementById("legendBridge").innerHTML = `${TERRAIN_SVGS.bridge}<span>Bridge +15</span>`;
+      document.getElementById("legendRiver").innerHTML = `${TERRAIN_SVGS.river}<span>River +10</span>`;
+
+      document.getElementById("durationSelect").addEventListener("change", startNewMatch);
+
+      document.getElementById("modeSelect").addEventListener("change", (e) => {
+        state.mode = e.target.value;
+        updateScoreboard();
+      });
+
+      document.getElementById("muteBtn").addEventListener("click", () => {
+        const nextMuted = !AudioEngine.isMuted();
+        AudioEngine.setMuted(nextMuted);
+        document.getElementById("muteBtn").textContent = nextMuted ? "🔇 Muted" : "🔊 Audio";
+      });
+
+      document.getElementById("resetMatchBtn").addEventListener("click", startNewMatch);
+      document.getElementById("playAgainBtn").addEventListener("click", startNewMatch);
+
+      startNewMatch();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initGameUI);
+    } else {
+      initGameUI();
+    }
+  </script>
+</body>
+</html>
